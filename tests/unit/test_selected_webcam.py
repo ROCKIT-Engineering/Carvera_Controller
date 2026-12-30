@@ -17,6 +17,7 @@ def opened(monkeypatch):
     monkeypatch.setattr(webcam, "_enumerate_cameras", lambda: cameras)
     indices = []
     monkeypatch.setattr(webcam.Webcam, "connect", lambda self: indices.append(self.index))
+    monkeypatch.setattr(selected_webcam, "lock_exposure", lambda _camera: None)
     return indices
 
 

@@ -26,6 +26,11 @@ WARMUP_FRAMES = 15
 WARMUP_SECONDS = 1.0
 # Drivers queue a few frames; dropping them makes a photo show the current scene.
 STALE_FRAMES = 4
+# A new exposure takes a few frames to show. 8 was enough on an Innomaker U20CAM.
+EXPOSURE_SETTLE_FRAMES = 8
+# DirectShow values for CAP_PROP_AUTO_EXPOSURE.
+_MANUAL_EXPOSURE = 0.25
+_AUTO_EXPOSURE = 0.75
 
 
 class WebcamError(Exception):
@@ -99,6 +104,7 @@ class Webcam:
         self.resolution = resolution
         self.warmup_frames = warmup_frames
         self._capture = None
+        self._exposure_set = False
 
     @property
     def connected(self) -> bool:
@@ -126,8 +132,30 @@ class Webcam:
 
     def disconnect(self) -> None:
         if self._capture is not None:
+            if self._exposure_set:
+                # The camera may keep a manual exposure, which would affect other programs.
+                self._capture.set(_load_cv2().CAP_PROP_AUTO_EXPOSURE, _AUTO_EXPOSURE)
+                self._exposure_set = False
             self._capture.release()
             self._capture = None
+
+    def set_exposure(self, exposure: int) -> None:
+        """Fix the exposure time at 2**exposure seconds, until disconnect().
+
+        Windows only, because the other backends use different units.
+        """
+        if self._capture is None:
+            raise WebcamError(f"Webcam {self.index} is not connected")
+        if sys.platform != "win32":
+            raise WebcamError("Setting the exposure is only supported on Windows")
+        cv2 = _load_cv2()
+        self._exposure_set = True
+        self._capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, _MANUAL_EXPOSURE)
+        accepted = self._capture.set(cv2.CAP_PROP_EXPOSURE, exposure)
+        if not accepted or self._capture.get(cv2.CAP_PROP_EXPOSURE) != exposure:
+            raise WebcamError(f"Webcam {self.index} does not accept exposure {exposure}")
+        for _ in range(EXPOSURE_SETTLE_FRAMES):
+            self._capture.grab()
 
     def take_photo(self) -> np.ndarray:
         """Return the current image as an RGB uint8 array of shape (height, width, 3).
