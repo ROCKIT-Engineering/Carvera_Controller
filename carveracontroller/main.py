@@ -3891,6 +3891,7 @@ class MachineSession(RelativeLayout):
         self.load_gcode_viewer_config()
         self.load_file_browser_config()
         self.load_pendant_config()
+        self.load_auto_stock_probing_config()
 
     def load_controller_config(self):
         config_def_file = os.path.join(os.path.dirname(__file__), "controller_config.json")
@@ -4018,6 +4019,19 @@ class MachineSession(RelativeLayout):
 
         SettingPendantSelector.pendant_types_map = pendant_types_map
         self.config_popup.settings_panel.add_json_panel(tr._("Pendant"), Config, data=json.dumps(pendant_config))
+
+    def load_auto_stock_probing_config(self):
+        # USB webcams are only supported on desktop.
+        if kivy_platform in ("ios", "android"):
+            return
+        config_def_file = os.path.join(os.path.dirname(__file__), "addons", "auto_stock_probing", "config.json")
+        with open(config_def_file) as file:
+            auto_stock_config = json.load(file)
+        for setting in auto_stock_config:
+            Config.setdefault(setting["section"], setting["key"], setting.pop("default"))
+        self.config_popup.settings_panel.add_json_panel(
+            tr._("Auto stock probing"), Config, data=json.dumps(auto_stock_config)
+        )
 
     def _update_macro_button_text(self):
         for macro_config_key in ["touch_macro_1", "touch_macro_2", "touch_macro_3"]:
@@ -11965,6 +11979,7 @@ SETTINGS_DEFINITION_FILES = (
     "gcode_viewer_config.json",
     os.path.join("ui", "file_browser", "config.json"),
     "pendant_config.json",
+    os.path.join("addons", "auto_stock_probing", "config.json"),
 )
 
 # Bool settings whose code checks for "1", so a stored "true" has always behaved as off.

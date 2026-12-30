@@ -1,0 +1,10 @@
+[
+    {
+        "type": "numeric",
+        "title": "Camera Index",
+        "desc": "Which connected webcam sees the machine, counted from 0. -1 means not set. Replugging cameras can change the order.",
+        "section": "carvera",
+        "key": "auto_stock_camera_index",
+        "default": "-1"
+    }
+]
