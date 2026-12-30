@@ -25,6 +25,7 @@ from kivy.config import ConfigParser
 from kivy.metrics import dp
 from kivy.uix.settings import SettingItem, Settings
 
+from carveracontroller.addons.auto_stock_probing.camera_picker import SettingCamera
 from carveracontroller.addons.keyboard_shortcuts import SettingKeyboardShortcuts
 from carveracontroller.addons.keyboard_shortcuts.bindings import KeyChord
 from carveracontroller.addons.keyboard_shortcuts.ui import _CategoryHeader, _CategorySection
@@ -43,6 +44,7 @@ CASES = [
     ("options", "options", None, "a", "b", {"options": ["a", "b"]}),
     ("theme", "theme", SettingTheme, "dark", "light", {"options": ["dark", "light"]}),
     ("pendant", "pendant", SettingPendantSelector, "None", "WHB04", {}),
+    ("camera", "camera", SettingCamera, "", "USB Cam", {}),
     (
         "keyboard_shortcuts",
         "keyboard_shortcuts",

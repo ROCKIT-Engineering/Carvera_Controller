@@ -1,73 +1,93 @@
 """
-Find webcams connected to this computer, connect to one and take photos.
+List the webcams connected to this computer, connect to one and take photos.
 
-Needs OpenCV, which is not an app dependency: ``pip install opencv-python-headless``.
-It is imported on first use, so importing this module works without it.
-
-    for info in find_webcams():
-        print(info)
-
-    with Webcam(index) as camera:  # an index from find_webcams()
+    index = find_webcam_index("Innomaker-U20CAM-1080p-S1")
+    with Webcam(index) as camera:
         photo = camera.take_photo()  # RGB array, shape (height, width, 3)
 
-All calls block, connecting for up to a few seconds. Keep them off the Kivy main thread.
+An index only holds until cameras are plugged in or removed, so save the name.
+
+Connecting blocks for up to a few seconds. Keep it off the Kivy main thread.
+OpenCV is imported on first use, because Android and iOS builds do not include it.
 """
 
 from __future__ import annotations
 
-import logging
 import sys
+import time
+from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
 
-# OpenCV cannot list cameras, so indices 0 to MAX_CAMERAS - 1 are tried in turn.
-MAX_CAMERAS = 5
 # The first frames after connecting are often dark while auto exposure settles.
 WARMUP_FRAMES = 15
+# Some virtual cameras deliver only about one frame per second.
+WARMUP_SECONDS = 1.0
 # Drivers queue a few frames; dropping them makes a photo show the current scene.
 STALE_FRAMES = 4
 
-logger = logging.getLogger(__name__)
-
 
 class WebcamError(Exception):
-    """OpenCV is missing, or the camera could not be opened or read."""
+    """Webcams are not supported here, or the camera was not found, opened or read."""
 
 
 @dataclass(frozen=True)
 class WebcamInfo:
     index: int
-    width: int
-    height: int
+    name: str
 
 
 def _load_cv2():
     try:
         import cv2
     except ImportError as error:
-        raise WebcamError("Webcam support needs OpenCV: pip install opencv-python-headless") from error
+        raise WebcamError("Webcam support needs the opencv-python-headless package") from error
     return cv2
 
 
-def find_webcams(max_cameras: int = MAX_CAMERAS) -> list[WebcamInfo]:
-    """Return the webcams that deliver an image.
+def _backend(cv2) -> int:
+    """Return the OpenCV backend. An index only means the same camera within one backend."""
+    if sys.platform == "win32":
+        return cv2.CAP_DSHOW  # the default one can take many seconds to open a camera
+    if sys.platform == "darwin":
+        return cv2.CAP_AVFOUNDATION
+    return cv2.CAP_V4L2
 
-    Opens each camera briefly, so its light may flash. A camera in use by
-    another program may be missing from the result.
+
+def _enumerate_cameras():
+    cv2 = _load_cv2()
+    try:
+        from cv2_enumerate_cameras import enumerate_cameras
+    except ImportError as error:
+        raise WebcamError("Webcam support needs the cv2-enumerate-cameras package") from error
+    return enumerate_cameras(_backend(cv2))
+
+
+def find_webcams() -> list[WebcamInfo]:
+    """Return the connected webcams, virtual ones included, without opening them.
+
+    Cameras that share a name get " #1", " #2" and so on added to it.
     """
-    # Raised here so a missing OpenCV is not mistaken for "no webcams".
-    _load_cv2()
+    cameras = list(_enumerate_cameras())
+    totals = Counter(camera.name for camera in cameras)
+    seen: Counter[str] = Counter()
     found = []
-    for index in range(max_cameras):
-        try:
-            with Webcam(index, warmup_frames=0) as camera:
-                height, width = camera.take_photo().shape[:2]
-        except WebcamError as error:
-            logger.debug("No webcam at index %d: %s", index, error)
-            continue
-        found.append(WebcamInfo(index, width, height))
+    for camera in cameras:
+        name = camera.name
+        if totals[name] > 1:
+            seen[name] += 1
+            name = f"{name} #{seen[name]}"
+        found.append(WebcamInfo(camera.index, name))
     return found
+
+
+def find_webcam_index(name: str) -> int:
+    """Return the current index of the webcam that find_webcams() lists under ``name``."""
+    for camera in find_webcams():
+        if camera.name == name:
+            return camera.index
+    raise WebcamError(f"Webcam '{name}' is not connected")
 
 
 class Webcam:
@@ -89,9 +109,7 @@ class Webcam:
         if self.connected:
             return
         cv2 = _load_cv2()
-        # The default Windows backend can take many seconds to open a camera.
-        backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
-        capture = cv2.VideoCapture(self.index, backend)
+        capture = cv2.VideoCapture(self.index, _backend(cv2))
         if not capture.isOpened():
             capture.release()
             raise WebcamError(f"Could not open webcam {self.index}")
@@ -99,8 +117,11 @@ class Webcam:
             width, height = self.resolution
             capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
             capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        deadline = time.monotonic() + WARMUP_SECONDS
         for _ in range(self.warmup_frames):
             capture.read()
+            if time.monotonic() > deadline:
+                break
         self._capture = capture
 
     def disconnect(self) -> None:

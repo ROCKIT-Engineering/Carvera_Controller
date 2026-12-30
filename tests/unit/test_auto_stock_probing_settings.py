@@ -10,7 +10,7 @@ from kivy.config import ConfigParser
 from carveracontroller.config_store import config_write_one
 from carveracontroller.main import MachineSession
 
-KEY = "auto_stock_camera_index"
+KEY = "auto_stock_camera_name"
 
 
 @pytest.fixture
@@ -29,23 +29,23 @@ def _load():
     return panel.add_json_panel
 
 
-def test_camera_index_is_unset_by_default(config):
+def test_camera_is_unset_by_default(config):
     add_json_panel = _load()
 
-    assert config.get("carvera", KEY) == "-1"
+    assert config.get("carvera", KEY) == ""
     assert [setting["key"] for setting in json.loads(add_json_panel.call_args.kwargs["data"])] == [KEY]
 
 
-def test_saved_camera_index_survives_a_restart(config, monkeypatch):
+def test_saved_camera_survives_a_restart(config, monkeypatch):
     _load()
-    assert config_write_one("carvera", KEY, "2", config=config)
+    assert config_write_one("carvera", KEY, "USB Cam", config=config)
 
     restarted = ConfigParser()
     restarted.read(config.filename)
     monkeypatch.setattr("carveracontroller.main.Config", restarted)
     _load()
 
-    assert restarted.get("carvera", KEY) == "2"
+    assert restarted.get("carvera", KEY) == "USB Cam"
 
 
 @pytest.mark.parametrize("platform", ["android", "ios"])

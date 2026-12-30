@@ -62,6 +62,16 @@ This product includes the following third-party libraries:
    - License: Apache 2.0
    - URL: https://github.com/pyocd/libusb-package
 
+11. opencv-python-headless
+   - Author: OpenCV team
+   - License: Apache 2.0
+   - URL: https://github.com/opencv/opencv-python
+
+12. cv2-enumerate-cameras
+   - Author: Yu He
+   - License: MIT License
+   - URL: https://github.com/lukehugh/cv2_enumerate_cameras
+
 Notices for files provided by third-party libraries are included below. These
 notices are provided for informational purposes only. The licenses and details
 of these libraries apply to their respective source code.
@@ -75,6 +85,8 @@ of these libraries apply to their respective source code.
 - pyusb is distributed under the terms of the BSD License.
 - libusb is distributed under the terms of the LGPL 2.1.
 - libusb-package is distributed under the terms of the Apache 2.0 License.
+- opencv-python-headless is distributed under the terms of the Apache 2.0 License.
+- cv2-enumerate-cameras is distributed under the terms of the MIT License.
 
 ===============================================================================
 This product includes the following third-party icons:

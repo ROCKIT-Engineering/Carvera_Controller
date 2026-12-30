@@ -283,6 +283,7 @@ from carveracontroller.ui.themes import gcode_syntax_colors
 
 from . import Utils, custom_widgets
 from .__version__ import __version__
+from .addons.auto_stock_probing.camera_picker import SettingCamera
 from .addons.camera.CameraView import ADJUST_DEFAULT
 from .addons.camera.Z1Camera import (
     DEFAULT_RESOLUTION,
@@ -1834,6 +1835,7 @@ class SetRotationPopup(ModalView):
 class MakeraConfigPanel(SettingsWithSidebar):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.register_type("camera", SettingCamera)
         self.register_type("pendant", SettingPendantSelector)
         self.register_type("gcodesnippet", custom_widgets.SettingGCodeSnippet)
         self.register_type("gamepad_bindings", SettingGamepadBindings)
